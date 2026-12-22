@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Interactive 3D PWR Nuclear Power Plant Explorer</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><circle cx='12' cy='12' r='10' fill='%230f172a'/><circle cx='12' cy='12' r='3' fill='%2338bdf8'/></svg>" />
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
+  <link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin />
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="modulepreload" href="./js/main.js" />
+  <link rel="modulepreload" href="./js/store.js" />
+  <link rel="modulepreload" href="./js/data.js" />
+  <link rel="modulepreload" href="./js/materials.js" />
+  <link rel="modulepreload" href="./js/geometry.js" />
+  <link rel="modulepreload" href="./js/scenes/index.js" />
+  <link rel="modulepreload" href="./js/scenes/plant.js" />
+  <link rel="modulepreload" href="./js/viewer.js" />
+  <link rel="modulepreload" href="./js/mcr.js" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <!-- Full-Screen 3D WebGL Viewport -->
+  <div id="viewer-container"></div>
+
+  <!-- 3D Projected Component Labels Layer -->
+  <div id="labels-layer"></div>
+
+  <!-- WebGL Fallback Container (Hidden unless WebGL fails) -->
+  <div id="webgl-fallback" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-100 p-6">
+    <div class="eng-panel max-w-md rounded-xl p-6 text-center">
+      <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+        <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+      </div>
+      <h2 class="text-lg font-bold text-slate-900">WebGL Not Available</h2>
+      <p class="mt-2 text-sm text-slate-600">This interactive 3D PWR Nuclear Power Plant Explorer requires WebGL hardware acceleration. Please enable WebGL in your browser settings or try a modern desktop/mobile browser.</p>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       TOP CHROME: RESPONSIVE NON-OVERLAPPING MODEL NAV, MCR STATUS & TOOLBAR
+       =================================================================== -->
+  <div id="top-chrome" class="fixed top-2.5 left-2.5 right-2.5 z-30 flex flex-wrap items-start justify-between gap-2 pointer-events-none">
+    <!-- TOP-LEFT NAVIGATION: MODEL SELECTOR, SCENE BREADCRUMB & MCR STATUS -->
+    <header class="pointer-events-auto flex flex-col gap-1.5 max-w-full sm:max-w-md">
+      <div class="eng-panel rounded-xl px-2.5 py-1.5 flex items-center gap-2">
+        <!-- Brand / Encyclopedia Mark -->
+        <div class="flex items-center gap-2 pr-2 border-r border-slate-300/80 shrink-0">
+          <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-900 text-white shadow-sm" title="PWR Nuclear Power Plant Explorer">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="2.2" fill="currentColor"/>
+              <ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(0 12 12)"/>
+              <ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(60 12 12)"/>
+              <ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(120 12 12)"/>
+            </svg>
+          </div>
+          <div class="leading-tight hidden xl:block">
+            <div class="text-xs font-bold tracking-tight text-slate-900">PWR Digital Twin</div>
+            <div class="text-[10px] font-medium text-slate-500">3D &amp; MCR SCADA</div>
+          </div>
+        </div>
+
+        <!-- Prev / Model Dropdown / Next -->
+        <div class="flex items-center gap-1 flex-1 min-w-[180px]">
+          <button id="btn-prev-model" class="eng-btn eng-btn-icon" title="Previous Model">
+            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <select id="select-model" aria-label="Select 3D Model" class="flex-1 bg-white/90 border border-slate-300 rounded-md px-2 py-1 text-xs font-semibold text-slate-800 focus:outline-none focus:border-slate-600 cursor-pointer min-w-[120px] max-w-[205px]">
+            <!-- Populated dynamically with all 12 scenes -->
+          </select>
+          <button id="btn-next-model" class="eng-btn eng-btn-icon" title="Next Model">
+            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Contextual Return Pill, Scene Details & Compact MCR Alarm Status Pill -->
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <button id="btn-return-plant" class="hidden eng-panel rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-800 hover:bg-white transition flex items-center gap-1.5 cursor-pointer">
+          <svg class="h-3.5 w-3.5 text-slate-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+          Complete Power Plant
+        </button>
+        <button id="btn-scene-details" class="eng-panel rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-white transition flex items-center gap-1.5 cursor-pointer" title="Open Engineering Details for Current Model">
+          <svg class="h-3.5 w-3.5 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span id="scene-details-label">Plant Overview</span>
+        </button>
+        <!-- Compact MCR Plant Mode & Alarm Annunciator Summary -->
+        <div class="eng-panel rounded-lg px-2 py-1 flex items-center gap-1.5 text-[11px]">
+          <span id="top-mode-dot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+          <span id="top-mode-text" class="font-mono font-bold text-slate-800 tracking-tight">MODE 1</span>
+          <button id="btn-top-alarm-pill" class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono text-[10px] font-bold hover:brightness-95 cursor-pointer" title="Open SCADA Alarm Matrix & Acknowledge">
+            0 ALMS
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- TOP-RIGHT TOOLBAR: VIEW MODES, CAMERA PRESETS, LABELS, LEGEND, HELP -->
+    <aside class="pointer-events-auto flex flex-col items-end gap-1.5 max-w-full ml-auto">
+      <div class="eng-panel rounded-xl p-1.5 flex items-center gap-1 flex-wrap justify-end">
+        <!-- View Presets Dropdown -->
+        <div class="relative">
+          <select id="select-camera-view" aria-label="Camera View Preset" class="bg-white/85 border border-slate-300/90 rounded-md px-2 py-1 text-xs font-medium text-slate-800 focus:outline-none focus:border-slate-600 cursor-pointer">
+            <option value="iso">Isometric View</option>
+            <option value="front">Front View</option>
+            <option value="side">Side View</option>
+            <option value="top">Top View</option>
+            <option value="primary">Primary Loop Focus</option>
+            <option value="secondary">Turbine Hall Focus</option>
+            <option value="cooling">Cooling System Focus</option>
+          </select>
+        </div>
+
+        <!-- View Mode Toggles -->
+        <button id="btn-all-components" class="eng-btn active" title="All Components View (Reset Isolation & Exploded)">
+          <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+          <span class="hidden lg:inline">All</span>
+        </button>
+
+        <button id="btn-cutaway" class="eng-btn active" title="Toggle Cross-Section / Cutaway (Key: C)">
+          <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.121 14.121L19 19m-7-7l7-7m-7 7l-2.879 2.879M12 12L9.121 9.121m0 5.758a3 3 0 10-4.243 4.243 3 3 0 004.243-4.243zm0-5.758a3 3 0 10-4.243-4.243 3 3 0 004.243 4.243z"/></svg>
+          <span class="hidden lg:inline">Cutaway</span>
+        </button>
+
+        <button id="btn-exploded" class="eng-btn" title="Toggle Exploded View (Key: E)">
+          <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+          <span class="hidden lg:inline">Explode</span>
+        </button>
+
+        <!-- Label Mode Selector -->
+        <select id="select-label-mode" aria-label="Component Labels Visibility" class="bg-white/85 border border-slate-300/90 rounded-md px-2 py-1 text-xs font-medium text-slate-800 focus:outline-none focus:border-slate-600 cursor-pointer" title="Component Labels (Key: L)">
+          <option value="all">Labels: All</option>
+          <option value="selected">Labels: Selected</option>
+          <option value="primary">Labels: Primary</option>
+          <option value="secondary">Labels: Secondary</option>
+          <option value="cooling">Labels: Cooling</option>
+          <option value="none">Labels: Hidden</option>
+        </select>
+
+        <!-- Circuit Legend Toggle -->
+        <button id="btn-legend" class="eng-btn eng-btn-icon active" title="Toggle Circuit Legend">
+          <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/></svg>
+        </button>
+
+        <!-- Reset Camera -->
+        <button id="btn-reset-cam" class="eng-btn eng-btn-icon" title="Reset Camera (Key: Home)">
+          <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+        </button>
+
+        <!-- Fullscreen -->
+        <button id="btn-fullscreen" class="eng-btn eng-btn-icon" title="Toggle Fullscreen">
+          <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/></svg>
+        </button>
+
+        <!-- Help -->
+        <button id="btn-help" class="eng-btn eng-btn-icon" title="Controls & Help">
+          <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </button>
+      </div>
+
+      <!-- Compact Color-Coded Circuit Legend -->
+      <div id="circuit-legend" class="eng-panel rounded-xl px-3 py-2 text-[11px] flex flex-col gap-1.5 w-52">
+        <div class="flex items-center justify-between font-bold text-slate-700 tracking-wide uppercase text-[10px]">
+          <span>Fluid Circuits</span>
+          <span class="font-normal text-slate-400">PWR 2-Loop</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-1.5 rounded-full bg-[#d64527] inline-block"></span>
+          <span class="text-slate-700 font-medium">Primary Hot Leg</span>
+          <span id="leg-t-hot" class="ml-auto font-mono text-[10px] text-slate-500">326°C</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-1.5 rounded-full bg-[#3563c2] inline-block"></span>
+          <span class="text-slate-700 font-medium">Primary Cold Leg</span>
+          <span id="leg-t-cold" class="ml-auto font-mono text-[10px] text-slate-500">292°C</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-1.5 rounded-full bg-[#d9941e] inline-block"></span>
+          <span class="text-slate-700 font-medium">Secondary Steam</span>
+          <span id="leg-t-steam" class="ml-auto font-mono text-[10px] text-slate-500">285°C</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-1.5 rounded-full bg-[#1b8aa3] inline-block"></span>
+          <span class="text-slate-700 font-medium">Secondary Feedwater</span>
+          <span id="leg-t-feed" class="ml-auto font-mono text-[10px] text-slate-500">227°C</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-1.5 rounded-full bg-[#2e78b8] inline-block"></span>
+          <span class="text-slate-700 font-medium">Tertiary Cooling</span>
+          <span id="leg-t-cool" class="ml-auto font-mono text-[10px] text-slate-500">22→32°C</span>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ===================================================================
+       RIGHT-SIDE COMPONENT ENGINEERING INFORMATION PANEL (COLLAPSIBLE)
+       =================================================================== -->
+  <section id="info-panel" class="hidden fixed right-3 top-24 bottom-24 z-40 w-[calc(100vw-1.5rem)] sm:w-[360px] eng-panel rounded-xl flex flex-col overflow-hidden animate-panel">
+    <!-- Header -->
+    <div class="px-4 py-3 border-b border-slate-200/80 bg-slate-50/75 flex items-start justify-between gap-2">
+      <div>
+        <div class="flex items-center gap-1.5 mb-1">
+          <span id="info-system-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-200 text-slate-700">System</span>
+          <span id="info-code-badge" class="text-[10px] font-mono text-slate-400">PWR-01</span>
+        </div>
+        <h2 id="info-title" class="text-base font-bold text-slate-900 leading-snug">Component Name</h2>
+      </div>
+      <button id="btn-close-info" class="p-1 rounded-md text-slate-400 hover:text-slate-800 hover:bg-slate-200/60 transition cursor-pointer" title="Close Panel">
+        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <!-- Beginner / Engineering Level Switcher -->
+    <div class="px-4 pt-2.5 pb-2 border-b border-slate-200/60 flex items-center justify-between gap-2 bg-white/50">
+      <div class="inline-flex rounded-lg bg-slate-200/75 p-0.5 w-full">
+        <button id="tab-beginner" class="flex-1 rounded-md py-1 text-xs font-semibold transition bg-white text-slate-900 shadow-sm cursor-pointer">Beginner Guide</button>
+        <button id="tab-technical" class="flex-1 rounded-md py-1 text-xs font-semibold transition text-slate-600 hover:text-slate-900 cursor-pointer">Engineering Technical</button>
+      </div>
+    </div>
+
+    <!-- Scrollable Educational Content -->
+    <div id="info-body" class="flex-1 overflow-y-auto custom-scroll px-4 py-3 space-y-3.5 text-xs leading-relaxed text-slate-700">
+      <!-- Purpose -->
+      <div>
+        <h3 class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Purpose</h3>
+        <p id="info-purpose" class="text-slate-800"></p>
+      </div>
+
+      <!-- Working Principle -->
+      <div>
+        <h3 class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Working Principle</h3>
+        <p id="info-principle"></p>
+      </div>
+
+      <!-- Main Construction Elements -->
+      <div>
+        <h3 class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Main Construction Elements</h3>
+        <ul id="info-elements" class="space-y-1 list-disc pl-4 text-slate-700"></ul>
+      </div>
+
+      <!-- Live Illustrative Engineering Parameters -->
+      <div class="rounded-lg bg-slate-100/90 border border-slate-200/80 p-2.5">
+        <div class="flex items-center justify-between mb-1.5">
+          <h3 class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Illustrative Operating Parameters</h3>
+          <span class="text-[9px] text-slate-400 italic">Educational Model</span>
+        </div>
+        <div id="info-params" class="grid grid-cols-2 gap-1.5"></div>
+      </div>
+
+      <!-- Input & Output Connections -->
+      <div>
+        <h3 class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">System Connections (Click to Focus)</h3>
+        <div id="info-connections" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- Operating Context & Plant Role -->
+      <div>
+        <h3 class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Operating Context & Plant Integration</h3>
+        <p id="info-context"></p>
+      </div>
+    </div>
+
+    <!-- Action Footer: Isolate Dedicated Scene / Return -->
+    <div class="px-4 py-2.5 border-t border-slate-200/80 bg-slate-50/85 flex items-center gap-2">
+      <button id="btn-isolate-scene" class="flex-1 bg-slate-900 hover:bg-slate-800 text-white rounded-lg py-1.5 px-3 text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer">
+        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"/></svg>
+        <span id="btn-isolate-text">Open Dedicated 3D Model</span>
+      </button>
+      <button id="btn-info-return-plant" class="hidden eng-btn text-xs py-1.5 px-2.5">Full Plant</button>
+    </div>
+  </section>
+
+  <!-- ===================================================================
+       MAIN CONTROL ROOM (MCR) WORKSTATION DRAWER: SCADA / HMI / ANALYTICS
+       =================================================================== -->
+  <section id="mcr-drawer" class="hidden fixed bottom-[92px] left-2.5 right-2.5 z-30 mx-auto max-w-6xl h-[44vh] min-h-[295px] max-h-[450px] mcr-drawer-shell rounded-2xl flex flex-col overflow-hidden animate-panel">
+    <!-- MCR Top Bar: Tabs + Live 8-Window ISA-18.1 Annunciator Strip -->
+    <div class="px-3 py-1.5 border-b border-slate-700/80 bg-slate-950/75 flex items-center justify-between gap-2 flex-wrap shrink-0">
+      <div class="flex items-center gap-1.5">
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-sky-950/80 border border-sky-700/50 font-mono text-[10px] font-bold text-sky-300 tracking-wide">
+          <span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse"></span>
+          UNIT-1 MCR
+        </span>
+        <div class="flex items-center gap-1 bg-slate-900/90 p-0.5 rounded-lg border border-slate-700/70">
+          <button id="btn-mcr-tab-scada" class="mcr-btn active" data-mcr-tab="scada">SCADA P&amp;ID</button>
+          <button id="btn-mcr-tab-hmi" class="mcr-btn" data-mcr-tab="hmi">HMI Console</button>
+          <button id="btn-mcr-tab-analytics" class="mcr-btn" data-mcr-tab="analytics">Analytics &amp; SOE</button>
+        </div>
+      </div>
+
+      <!-- 8-Tile ISA-18.1 Annunciator Strip -->
+      <div id="alm-matrix" class="hidden md:grid grid-cols-8 gap-1 flex-1 max-w-2xl mx-1">
+        <div id="alm-rx-trip" class="alm-tile" title="Reactor Protection SCRAM / Trip">RX TRIP</div>
+        <div id="alm-pzr-press" class="alm-tile" title="Pressurizer Pressure Deviation (&lt;14.8 or &gt;16.0 MPa)">PZR PRESS</div>
+        <div id="alm-subcool" class="alm-tile" title="Core Subcooling Margin Low (&lt;12°C)">SUBCOOL</div>
+        <div id="alm-rcp1" class="alm-tile" title="Reactor Coolant Pump 1 Tripped">RCP-1 TRP</div>
+        <div id="alm-rcp2" class="alm-tile" title="Reactor Coolant Pump 2 Tripped">RCP-2 TRP</div>
+        <div id="alm-core-dt" class="alm-tile" title="Core Temperature Rise High (&gt;39°C)">CORE ΔT</div>
+        <div id="alm-pzr-lvl" class="alm-tile" title="Pressurizer Level Deviation (&lt;30% or &gt;75%)">PZR LVL</div>
+        <div id="alm-gen-52g" class="alm-tile" title="Generator Breaker 52G Open">GEN 52G</div>
+      </div>
+
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="btn-ack-alarms" class="mcr-btn text-amber-300 border-amber-700/60 hover:border-amber-400" title="Acknowledge Active Alarms (Key: A)">ACK ALM</button>
+        <button id="btn-mcr-expand" class="mcr-btn" title="Expand / Compact Drawer Height">⤢</button>
+        <button id="btn-mcr-close" class="mcr-btn px-2" title="Return to Full 3D Viewport">✕</button>
+      </div>
+    </div>
+
+    <!-- Drawer Content Panes -->
+    <div class="flex-1 overflow-y-auto mcr-scroll p-2.5">
+      <!-- PANE 1: SCADA P&ID MIMIC -->
+      <div id="mcr-pane-scada" class="h-full flex flex-col lg:flex-row gap-2.5">
+        <div class="flex-1 mcr-module p-2 flex flex-col justify-between min-h-[220px] relative overflow-hidden">
+          <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 mb-1 px-1">
+            <span>PWR 2-LOOP P&amp;ID MIMIC — REAL-TIME PROCESS SCHEMATIC <span class="text-sky-400">(Click any vessel/machine to focus 3D)</span></span>
+            <span id="pid-mode-badge" class="px-1.5 py-0.5 rounded bg-emerald-950/90 border border-emerald-700/60 text-emerald-300 font-bold">MODE 1 • POWER OP</span>
+          </div>
+          <svg id="scada-pid-svg" viewBox="0 0 980 280" class="w-full h-full max-h-[305px] select-none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <pattern id="pidGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+                <path d="M 24 0 L 0 0 0 24" fill="none" stroke="rgba(51,65,85,0.28)" stroke-width="0.6"/>
+              </pattern>
+            </defs>
+            <rect x="0" y="0" width="980" height="280" rx="8" fill="#09101d"/>
+            <rect x="0" y="0" width="980" height="280" rx="8" fill="url(#pidGrid)"/>
+
+            <!-- Island Zones -->
+            <rect x="14" y="14" width="388" height="252" rx="8" fill="rgba(214,69,39,0.04)" stroke="#475569" stroke-dasharray="5 4" stroke-width="1.2"/>
+            <text x="24" y="29" fill="#94a3b8" font-size="9" font-family="monospace" font-weight="700">PRIMARY CONTAINMENT (NSSS)</text>
+
+            <rect x="414" y="14" width="340" height="252" rx="8" fill="rgba(217,148,30,0.04)" stroke="#475569" stroke-dasharray="5 4" stroke-width="1.2"/>
+            <text x="424" y="29" fill="#94a3b8" font-size="9" font-family="monospace" font-weight="700">TURBINE ISLAND &amp; FEEDWATER</text>
+
+            <rect x="766" y="14" width="200" height="252" rx="8" fill="rgba(46,120,184,0.05)" stroke="#475569" stroke-dasharray="5 4" stroke-width="1.2"/>
+            <text x="776" y="29" fill="#94a3b8" font-size="9" font-family="monospace" font-weight="700">GRID &amp; COOLING SINK</text>
+
+            <!-- Piping Network -->
+            <!-- Hot Leg 1 (RPV -> SG1) -->
+            <path d="M 122 142 L 245 142 L 245 104" fill="none" stroke="#7f1d1d" stroke-width="6" stroke-linejoin="round"/>
+            <path id="pid-flow-hot1" d="M 122 142 L 245 142 L 245 104" fill="none" stroke="#f97316" stroke-width="2.5" stroke-linejoin="round" class="pid-flow"/>
+            <!-- Cold Leg 1 (SG1 -> RCP1 -> RPV) -->
+            <path d="M 278 104 L 278 182 L 195 182 L 122 182" fill="none" stroke="#1e3a8a" stroke-width="6" stroke-linejoin="round"/>
+            <path id="pid-flow-cold1" d="M 278 104 L 278 182 L 195 182 L 122 182" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linejoin="round" class="pid-flow"/>
+
+            <!-- Hot Leg 2 (RPV -> SG2) -->
+            <path d="M 122 154 L 318 154 L 318 104" fill="none" stroke="#7f1d1d" stroke-width="5" stroke-linejoin="round"/>
+            <path id="pid-flow-hot2" d="M 122 154 L 318 154 L 318 104" fill="none" stroke="#f97316" stroke-width="2.2" stroke-linejoin="round" class="pid-flow"/>
+            <!-- Cold Leg 2 (SG2 -> RCP2 -> RPV) -->
+            <path d="M 352 104 L 352 224 L 195 224 L 122 195" fill="none" stroke="#1e3a8a" stroke-width="5" stroke-linejoin="round"/>
+            <path id="pid-flow-cold2" d="M 352 104 L 352 224 L 195 224 L 122 195" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linejoin="round" class="pid-flow"/>
+
+            <!-- PZR Surge + Spray -->
+            <path d="M 170 142 L 170 112" fill="none" stroke="#ef4444" stroke-width="4"/>
+            <path d="M 150 182 L 150 50 L 160 50" fill="none" stroke="#3b82f6" stroke-width="2" stroke-dasharray="4 3"/>
+
+            <!-- Main Steam Header (SG1 & SG2 -> Gov Valve -> HP/LP Turbine) -->
+            <path d="M 262 56 L 262 42 L 456 42 L 456 88" fill="none" stroke="#78350f" stroke-width="6" stroke-linejoin="round"/>
+            <path d="M 335 56 L 335 42" fill="none" stroke="#78350f" stroke-width="6"/>
+            <path id="pid-flow-steam1" d="M 262 56 L 262 42 L 456 42 L 456 88" fill="none" stroke="#fbbf24" stroke-width="2.5" stroke-linejoin="round" class="pid-flow"/>
+            <path id="pid-flow-steam2" d="M 335 56 L 335 42 L 456 42" fill="none" stroke="#fbbf24" stroke-width="2.2" stroke-linejoin="round" class="pid-flow"/>
+
+            <!-- Turbine Exhaust to Condenser & Feedwater Return to SGs -->
+            <path d="M 596 130 L 596 184" fill="none" stroke="#64748b" stroke-width="8"/>
+            <path d="M 480 130 L 520 148 L 520 174 L 560 174 L 560 130" fill="none" stroke="#f59e0b" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M 538 220 L 424 220 L 424 88 L 368 88 M 424 88 L 288 88" fill="none" stroke="#115e59" stroke-width="5" stroke-linejoin="round"/>
+            <path id="pid-flow-feed" d="M 538 220 L 424 220 L 424 88 L 288 88" fill="none" stroke="#2dd4bf" stroke-width="2.2" stroke-linejoin="round" class="pid-flow"/>
+
+            <!-- Condenser <-> Cooling Tower Water Loop -->
+            <path d="M 656 205 L 826 205" fill="none" stroke="#0c4a6e" stroke-width="5.5"/>
+            <path id="pid-flow-cwwarm" d="M 656 205 L 826 205" fill="none" stroke="#60a5fa" stroke-width="2.3" class="pid-flow"/>
+            <path d="M 826 236 L 656 236" fill="none" stroke="#1e3a8a" stroke-width="5.5"/>
+            <path id="pid-flow-cwcold" d="M 826 236 L 656 236" fill="none" stroke="#2563eb" stroke-width="2.3" class="pid-flow"/>
+
+            <!-- Turbine Shaft + Generator + 52G Tie Line -->
+            <line x1="485" y1="108" x2="682" y2="108" stroke="#cbd5e1" stroke-width="4.5"/>
+            <path d="M 738 108 L 832 108 L 832 76 L 916 76" fill="none" stroke="#065f46" stroke-width="4"/>
+            <path id="pid-flow-grid" d="M 738 108 L 832 108 L 832 76 L 916 76" fill="none" stroke="#34d399" stroke-width="2" class="pid-flow"/>
+
+            <!-- CLICKABLE COMPONENT NODES -->
+            <!-- Reactor Vessel -->
+            <g class="pid-comp" data-comp="reactor">
+              <rect x="64" y="102" width="58" height="114" rx="18" fill="#1e293b" stroke="#f97316" stroke-width="2"/>
+              <rect id="pid-core-glow" x="74" y="148" width="38" height="44" rx="4" fill="#0ea5e9" fill-opacity="0.45" stroke="#38bdf8" stroke-width="1"/>
+              <rect id="pid-rod-bar" x="78" y="106" width="30" height="42" fill="#94a3b8" fill-opacity="0.85"/>
+              <text x="93" y="230" text-anchor="middle" fill="#f8fafc" font-size="9" font-family="monospace" font-weight="700">RPV CORE</text>
+            </g>
+
+            <!-- Pressurizer -->
+            <g class="pid-comp" data-comp="pressurizer">
+              <rect x="155" y="44" width="32" height="72" rx="10" fill="#1e293b" stroke="#fb923c" stroke-width="1.8"/>
+              <rect id="pid-pzr-lvl-rect" x="157" y="72" width="28" height="42" rx="4" fill="#3b82f6" fill-opacity="0.72"/>
+              <rect id="pid-pzr-htr-ind" x="161" y="108" width="20" height="5" rx="2" fill="#f97316"/>
+              <circle id="pid-pzr-spr-ind" cx="171" cy="50" r="3" fill="#38bdf8"/>
+              <text x="171" y="128" text-anchor="middle" fill="#cbd5e1" font-size="8" font-family="monospace" font-weight="700">PZR</text>
+            </g>
+
+            <!-- Steam Generator 1 & 2 -->
+            <g class="pid-comp" data-comp="steam-generator">
+              <rect x="240" y="54" width="44" height="62" rx="10" fill="#1e293b" stroke="#eab308" stroke-width="1.8"/>
+              <rect id="pid-sg1-lvl" x="242" y="78" width="40" height="36" rx="4" fill="#0d9488" fill-opacity="0.58"/>
+              <path d="M 250 112 L 250 86 Q 262 72 274 86 L 274 112" fill="none" stroke="#fb923c" stroke-width="2.2"/>
+              <text x="262" y="70" text-anchor="middle" fill="#fef08a" font-size="8.5" font-family="monospace" font-weight="700">SG-1</text>
+
+              <rect x="313" y="54" width="44" height="62" rx="10" fill="#1e293b" stroke="#eab308" stroke-width="1.8"/>
+              <rect id="pid-sg2-lvl" x="315" y="78" width="40" height="36" rx="4" fill="#0d9488" fill-opacity="0.58"/>
+              <path d="M 323 112 L 323 86 Q 335 72 347 86 L 347 112" fill="none" stroke="#fb923c" stroke-width="2.2"/>
+              <text x="335" y="70" text-anchor="middle" fill="#fef08a" font-size="8.5" font-family="monospace" font-weight="700">SG-2</text>
+            </g>
+
+            <!-- RCP 1 & 2 -->
+            <g class="pid-comp" data-comp="rcp">
+              <circle id="pid-rcp1-lamp" cx="212" cy="182" r="14" fill="#064e3b" stroke="#34d399" stroke-width="2"/>
+              <text x="212" y="185" text-anchor="middle" fill="#ffffff" font-size="8" font-family="monospace" font-weight="700">RCP1</text>
+              <circle id="pid-rcp2-lamp" cx="212" cy="224" r="14" fill="#064e3b" stroke="#34d399" stroke-width="2"/>
+              <text x="212" y="227" text-anchor="middle" fill="#ffffff" font-size="8" font-family="monospace" font-weight="700">RCP2</text>
+            </g>
+
+            <!-- Governor Valve -->
+            <g class="pid-comp" data-comp="steam-turbine">
+              <polygon points="444,68 468,68 456,82" fill="#f59e0b"/>
+              <polygon points="444,96 468,96 456,82" fill="#f59e0b"/>
+              <text x="456" y="61" text-anchor="middle" fill="#fde68a" font-size="8" font-family="monospace">CV-510</text>
+            </g>
+
+            <!-- HP & LP Turbine + MSR -->
+            <g class="pid-comp" data-comp="steam-turbine">
+              <polygon points="444,92 496,84 496,132 444,124" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.8"/>
+              <text x="470" y="111" text-anchor="middle" fill="#ffffff" font-size="9" font-family="monospace" font-weight="700">HP</text>
+              <polygon points="554,84 636,74 636,142 554,132" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.8"/>
+              <text x="595" y="111" text-anchor="middle" fill="#ffffff" font-size="9" font-family="monospace" font-weight="700">LP-1 / LP-2</text>
+            </g>
+            <g class="pid-comp" data-comp="msr">
+              <rect x="498" y="148" width="46" height="22" rx="6" fill="#334155" stroke="#f59e0b" stroke-width="1.4"/>
+              <text x="521" y="162" text-anchor="middle" fill="#fde68a" font-size="8" font-family="monospace" font-weight="700">MSR</text>
+            </g>
+
+            <!-- Condenser -->
+            <g class="pid-comp" data-comp="turbine-hall">
+              <rect x="538" y="182" width="118" height="62" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-width="1.8"/>
+              <path d="M 550 202 H 644 M 550 214 H 644 M 550 226 H 644" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="6 3"/>
+              <text x="597" y="196" text-anchor="middle" fill="#bae6fd" font-size="8.5" font-family="monospace" font-weight="700">CONDENSER</text>
+            </g>
+
+            <!-- Main Generator + Breaker 52G + GSU Switchyard -->
+            <g class="pid-comp" data-comp="generator">
+              <circle cx="710" cy="108" r="28" fill="#0f172a" stroke="#10b981" stroke-width="2.2"/>
+              <text x="710" y="106" text-anchor="middle" fill="#34d399" font-size="11" font-family="monospace" font-weight="800">G~</text>
+              <text x="710" y="119" text-anchor="middle" fill="#cbd5e1" font-size="7.5" font-family="monospace">50 Hz</text>
+
+              <!-- Breaker 52G Switch -->
+              <rect x="780" y="96" width="32" height="24" rx="4" fill="#09101d" stroke="#475569"/>
+              <line id="pid-bkr-52g" x1="786" y1="108" x2="806" y2="108" stroke="#10b981" stroke-width="3"/>
+              <text x="796" y="91" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="monospace">52G</text>
+
+              <!-- GSU Transformer & 400kV Grid Symbol -->
+              <circle cx="888" cy="76" r="11" fill="none" stroke="#34d399" stroke-width="2"/>
+              <circle cx="902" cy="76" r="11" fill="none" stroke="#34d399" stroke-width="2"/>
+              <text x="920" y="60" text-anchor="middle" fill="#6ee7b7" font-size="8.5" font-family="monospace" font-weight="700">400kV GRID</text>
+            </g>
+
+            <!-- Hyperbolic Cooling Tower -->
+            <g class="pid-comp" data-comp="cooling-tower">
+              <path d="M 832 252 Q 848 205 842 152 L 892 152 Q 886 205 902 252 Z" fill="#1e293b" stroke="#60a5fa" stroke-width="1.8"/>
+              <ellipse id="pid-ct-plume" cx="867" cy="138" rx="22" ry="9" fill="#e2e8f0" fill-opacity="0.55"/>
+              <text x="867" y="210" text-anchor="middle" fill="#bae6fd" font-size="8.5" font-family="monospace" font-weight="700">CWT</text>
+            </g>
+
+            <!-- LIVE INSTRUMENTATION TAG BOXES -->
+            <g font-family="monospace" font-size="8.5" font-weight="700">
+              <!-- NI-41 Flux -->
+              <rect x="20" y="54" width="66" height="28" rx="4" fill="#0f172a" stroke="#334155"/>
+              <text x="25" y="65" fill="#94a3b8" font-size="7.5">NI-41 FLUX</text>
+              <text id="pid-ni41" x="25" y="77" fill="#38bdf8">100.0%</text>
+
+              <!-- TI-401 Thot -->
+              <rect x="132" y="152" width="66" height="25" rx="3" fill="#0f172a" stroke="#334155"/>
+              <text x="136" y="161" fill="#94a3b8" font-size="6.8">TI-401 HOT</text>
+              <text id="pid-ti401" x="136" y="173" fill="#fb923c">326.0°C</text>
+
+              <!-- TI-402 Tcold -->
+              <rect x="244" y="187" width="66" height="25" rx="3" fill="#0f172a" stroke="#334155"/>
+              <text x="248" y="196" fill="#94a3b8" font-size="6.8">TI-402 COLD</text>
+              <text id="pid-ti402" x="248" y="208" fill="#60a5fa">292.0°C</text>
+
+              <!-- PI-403 / LI-459 Pressurizer -->
+              <rect x="190" y="38" width="50" height="44" rx="4" fill="#0f172a" stroke="#334155"/>
+              <text x="194" y="47" fill="#94a3b8" font-size="6.5">PI-403 MPa</text>
+              <text id="pid-pi403" x="194" y="58" fill="#fb923c">15.50</text>
+              <text x="194" y="68" fill="#94a3b8" font-size="6.5">LI-459 LVL</text>
+              <text id="pid-li459" x="194" y="79" fill="#38bdf8">58%</text>
+
+              <!-- FI-411 / FI-412 Loop Flows -->
+              <rect x="234" y="160" width="52" height="17" rx="3" fill="#0f172a" stroke="#334155"/>
+              <text id="pid-fi411" x="238" y="172" fill="#34d399">L1:100%</text>
+              <rect x="234" y="232" width="52" height="17" rx="3" fill="#0f172a" stroke="#334155"/>
+              <text id="pid-fi412" x="238" y="244" fill="#34d399">L2:100%</text>
+
+              <!-- PI-501 Main Steam & LI-511 SG -->
+              <rect x="364" y="46" width="58" height="32" rx="4" fill="#0f172a" stroke="#334155"/>
+              <text x="368" y="57" fill="#94a3b8" font-size="7.5">PI-501 STM</text>
+              <text id="pid-pi501" x="368" y="71" fill="#fbbf24">6.80 MPa</text>
+
+              <!-- SI-601 Turbine Speed -->
+              <rect x="556" y="40" width="76" height="27" rx="4" fill="#0f172a" stroke="#334155"/>
+              <text x="561" y="51" fill="#94a3b8" font-size="7.5">SI-601 TURB</text>
+              <text id="pid-si601" x="561" y="63" fill="#60a5fa">1500 RPM</text>
+
+              <!-- EI-701 Gen Output -->
+              <rect x="668" y="144" width="76" height="27" rx="4" fill="#0f172a" stroke="#334155"/>
+              <text x="673" y="155" fill="#94a3b8" font-size="7.5">EI-701 GEN</text>
+              <text id="pid-ei701" x="673" y="167" fill="#34d399">1050 MWe</text>
+
+              <!-- PI-801 Condenser Vac & TI-901 Cooling -->
+              <rect x="546" y="248" width="102" height="17" rx="3" fill="#0f172a" stroke="#334155"/>
+              <text id="pid-pi801" x="551" y="260" fill="#38bdf8">PI-801: 5.0 kPa</text>
+
+              <rect x="780" y="180" width="60" height="20" rx="3" fill="#0f172a" stroke="#334155"/>
+              <text id="pid-ti901" x="784" y="193" fill="#60a5fa">32.0°C</text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Right Side Tag Watchlist -->
+        <div class="w-full lg:w-56 mcr-module p-2.5 flex flex-col justify-between gap-2 shrink-0 text-[11px] font-mono">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-700/80 pb-1 mb-2">Critical Process Tags</div>
+            <div class="space-y-1.5">
+              <div class="flex justify-between"><span class="text-slate-400">Thermal Power</span><span id="scada-thmw" class="text-orange-400 font-bold">3100 MWth</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Core ΔT</span><span id="scada-dt" class="text-sky-300 font-bold">34.0 °C</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Subcooling</span><span id="scada-subcool" class="text-emerald-400 font-bold">18.8 °C</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Min DNBR</span><span id="scada-dnbr" class="text-emerald-400 font-bold">2.18</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Reactivity</span><span id="scada-react" class="text-slate-200 font-bold">+0.0 pcm</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">RCS Boron</span><span id="scada-boron" class="text-slate-200 font-bold">450 ppm</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Steam Flow</span><span id="scada-stmflow" class="text-amber-300 font-bold">1720 kg/s</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Net Eff.</span><span id="scada-eff" class="text-emerald-400 font-bold">33.9 %</span></div>
+            </div>
+          </div>
+          <div class="rounded bg-slate-950/70 border border-slate-700/70 p-2 text-[10px] font-sans text-slate-400 leading-snug">
+            Synchronized with 3D digital twin: tripping pumps, SCRAM, or opening 52G physically updates the 3D scene above.
+          </div>
+        </div>
+      </div>
+
+      <!-- PANE 2: OPERATOR HMI CONTROL CONSOLE -->
+      <div id="mcr-pane-hmi" class="hidden grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2.5 h-full">
+        <!-- Station 1: RPCS & Rod Control -->
+        <div class="mcr-module p-2.5 flex flex-col justify-between gap-2">
+          <div>
+            <div class="flex items-center justify-between border-b border-slate-700/80 pb-1.5 mb-2">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-orange-300">1. Reactor Protection &amp; Rods</span>
+              <span id="hmi-rx-status" class="px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-700 text-emerald-300 font-mono text-[9px] font-bold">CRITICAL</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 mb-2">
+              <button id="btn-hmi-scram" class="py-2 px-2 rounded-lg bg-red-600 hover:bg-red-500 text-white font-mono text-[11px] font-extrabold tracking-wide border-2 border-red-300/70 shadow-lg shadow-red-950/60 cursor-pointer active:scale-95 transition">REACTOR SCRAM</button>
+              <button id="btn-hmi-reset-scram" class="py-2 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono text-[11px] font-bold border border-slate-600 cursor-pointer transition">RESET TRIP</button>
+            </div>
+            <div class="flex items-center justify-between gap-1 mb-2 bg-slate-950/60 rounded p-1.5 border border-slate-800">
+              <span class="text-[10px] font-mono text-slate-400">ROD CTL:</span>
+              <div class="flex gap-1">
+                <button id="btn-hmi-rod-auto" class="mcr-btn active py-0.5 px-2 text-[10px]">AUTO</button>
+                <button id="btn-hmi-rod-man" class="mcr-btn py-0.5 px-2 text-[10px]">MAN</button>
+              </div>
+            </div>
+            <div class="bg-slate-950/60 rounded p-2 border border-slate-800 space-y-1.5">
+              <div class="flex items-center justify-between text-[10px] font-mono">
+                <span class="text-slate-400">Bank D Withdrawn</span>
+                <span id="hmi-rod-steps" class="text-sky-300 font-bold">201 / 228 steps</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+                <div id="hmi-rod-bar" class="h-full bg-sky-400 transition-all duration-150" style="width:88%"></div>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5 pt-0.5">
+                <button id="btn-hmi-rod-in" class="mcr-btn py-1">▼ INSERT (-12)</button>
+                <button id="btn-hmi-rod-out" class="mcr-btn py-1">▲ WITHDRAW (+12)</button>
+              </div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 text-[10px] font-mono pt-1 border-t border-slate-800">
+            <div class="bg-slate-950/70 rounded px-2 py-1"><span class="text-slate-500 block text-[9px]">FLUX</span><span id="hmi-flux" class="text-sky-300 font-bold">100.0 %</span></div>
+            <div class="bg-slate-950/70 rounded px-2 py-1"><span class="text-slate-500 block text-[9px]">REACTIVITY</span><span id="hmi-react" class="text-slate-200 font-bold">+0.0 pcm</span></div>
+          </div>
+        </div>
+
+        <!-- Station 2: Primary Pumps & Pressurizer -->
+        <div class="mcr-module p-2.5 flex flex-col justify-between gap-2">
+          <div>
+            <div class="flex items-center justify-between border-b border-slate-700/80 pb-1.5 mb-2">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-sky-300">2. Primary Pumps &amp; Pressurizer</span>
+              <span id="hmi-pzr-p" class="font-mono text-[10px] font-bold text-orange-300">15.50 MPa</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 mb-2">
+              <div class="bg-slate-950/70 border border-slate-800 rounded p-1.5 flex flex-col gap-1">
+                <div class="flex items-center justify-between text-[10px] font-mono">
+                  <span class="font-bold text-slate-300">RCP-1</span>
+                  <span id="hmi-rcp1-state" class="text-emerald-400 font-bold">RUN</span>
+                </div>
+                <div id="hmi-rcp1-rpm" class="font-mono text-[10px] text-slate-400">1485 RPM</div>
+                <button id="btn-hmi-rcp1" class="mcr-btn py-1 text-[10px]">TRIP / START</button>
+              </div>
+              <div class="bg-slate-950/70 border border-slate-800 rounded p-1.5 flex flex-col gap-1">
+                <div class="flex items-center justify-between text-[10px] font-mono">
+                  <span class="font-bold text-slate-300">RCP-2</span>
+                  <span id="hmi-rcp2-state" class="text-emerald-400 font-bold">RUN</span>
+                </div>
+                <div id="hmi-rcp2-rpm" class="font-mono text-[10px] text-slate-400">1485 RPM</div>
+                <button id="btn-hmi-rcp2" class="mcr-btn py-1 text-[10px]">TRIP / START</button>
+              </div>
+            </div>
+            <div class="space-y-1.5 text-[10px] font-mono">
+              <div class="flex items-center justify-between bg-slate-950/60 p-1.5 rounded border border-slate-800">
+                <div><span class="text-slate-400">PZR HEAT:</span> <span id="hmi-pzr-htr-kw" class="text-orange-300 font-bold">240 kW</span></div>
+                <div class="flex gap-1">
+                  <button class="mcr-btn py-0.5 px-1.5 text-[9px] active" data-htr-mode="AUTO">AUTO</button>
+                  <button class="mcr-btn py-0.5 px-1.5 text-[9px]" data-htr-mode="ON">ON</button>
+                  <button class="mcr-btn py-0.5 px-1.5 text-[9px]" data-htr-mode="OFF">OFF</button>
+                </div>
+              </div>
+              <div class="flex items-center justify-between bg-slate-950/60 p-1.5 rounded border border-slate-800">
+                <div><span class="text-slate-400">SPRAY:</span> <span id="hmi-pzr-spr-pct" class="text-sky-300 font-bold">8%</span></div>
+                <div class="flex gap-1">
+                  <button class="mcr-btn py-0.5 px-1.5 text-[9px] active" data-spr-mode="AUTO">AUTO</button>
+                  <button class="mcr-btn py-0.5 px-1.5 text-[9px]" data-spr-mode="ON">ON</button>
+                  <button class="mcr-btn py-0.5 px-1.5 text-[9px]" data-spr-mode="OFF">OFF</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 text-[10px] font-mono pt-1 border-t border-slate-800">
+            <div class="bg-slate-950/70 rounded px-2 py-1"><span class="text-slate-500 block text-[9px]">PZR LEVEL</span><span id="hmi-pzr-lvl" class="text-sky-300 font-bold">58.0 %</span></div>
+            <div class="bg-slate-950/70 rounded px-2 py-1"><span class="text-slate-500 block text-[9px]">SUBCOOL ΔT</span><span id="hmi-subcool" class="text-emerald-400 font-bold">18.8 °C</span></div>
+          </div>
+        </div>
+
+        <!-- Station 3: Turbine Governor & 52G Grid Sync -->
+        <div class="mcr-module p-2.5 flex flex-col justify-between gap-2">
+          <div>
+            <div class="flex items-center justify-between border-b border-slate-700/80 pb-1.5 mb-2">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-amber-300">3. Turbine-Gen &amp; Grid Tie</span>
+              <span id="hmi-bkr-state" class="px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-700 text-emerald-300 font-mono text-[9px] font-bold">52G CLOSED</span>
+            </div>
+            <div class="bg-slate-950/60 p-2 rounded border border-slate-800 mb-2 space-y-1.5">
+              <div class="flex items-center justify-between text-[10px] font-mono">
+                <span class="text-slate-400">Load Demand Target</span>
+                <span id="hmi-load-val" class="text-amber-300 font-bold">100%</span>
+              </div>
+              <input id="hmi-load-slider" type="range" min="0" max="100" value="100" class="eng-slider w-full"/>
+              <div class="grid grid-cols-4 gap-1">
+                <button class="mcr-btn py-0.5 text-[9px]" data-load-preset="100">100%</button>
+                <button class="mcr-btn py-0.5 text-[9px]" data-load-preset="75">75%</button>
+                <button class="mcr-btn py-0.5 text-[9px]" data-load-preset="25">25%</button>
+                <button class="mcr-btn py-0.5 text-[9px]" data-load-preset="0">0%</button>
+              </div>
+            </div>
+            <button id="btn-hmi-bkr52g" class="w-full py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-700 text-white font-mono text-[10px] font-bold border border-emerald-400/60 cursor-pointer transition">52G GEN BREAKER: TRIP / SYNC</button>
+          </div>
+          <div class="grid grid-cols-3 gap-1 text-[10px] font-mono pt-1 border-t border-slate-800">
+            <div class="bg-slate-950/70 rounded px-1.5 py-1"><span class="text-slate-500 block text-[9px]">OUTPUT</span><span id="hmi-mwe" class="text-emerald-400 font-bold">1050 MW</span></div>
+            <div class="bg-slate-950/70 rounded px-1.5 py-1"><span class="text-slate-500 block text-[9px]">FREQ</span><span id="hmi-freq" class="text-sky-300 font-bold">50.0 Hz</span></div>
+            <div class="bg-slate-950/70 rounded px-1.5 py-1"><span class="text-slate-500 block text-[9px]">GRID BUS</span><span id="hmi-kv" class="text-slate-200 font-bold">400 kV</span></div>
+          </div>
+        </div>
+
+        <!-- Station 4: Operational Transients & Drills -->
+        <div class="mcr-module p-2.5 flex flex-col justify-between gap-2">
+          <div>
+            <div class="flex items-center justify-between border-b border-slate-700/80 pb-1.5 mb-2">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-300">4. Plant Transient Scenarios</span>
+              <span class="font-mono text-[9px] text-slate-400">TRAINING SIM</span>
+            </div>
+            <div class="space-y-1">
+              <button class="mcr-btn w-full justify-start active" data-scenario="normal">● 100% Steady Base-Load Operation</button>
+              <button class="mcr-btn w-full justify-start" data-scenario="load-follow">↘ Grid Load-Follow Maneuver (65%)</button>
+              <button class="mcr-btn w-full justify-start" data-scenario="rcp-trip">⚠ Fault Drill: Single RCP-2 Pump Trip</button>
+              <button class="mcr-btn w-full justify-start" data-scenario="load-reject">⚡ Fault Drill: 52G Breaker Load Reject</button>
+              <button class="mcr-btn w-full justify-start text-red-300 border-red-800/70" data-scenario="scram">⛔ Emergency Drill: Reactor SCRAM</button>
+            </div>
+          </div>
+          <div id="hmi-scenario-desc" class="bg-slate-950/75 rounded p-2 border border-slate-800 text-[10px] text-slate-300 leading-snug">
+            All 2 RCS loops active; core criticality nominal at 3100 MWth / 1050 MWe.
+          </div>
+        </div>
+      </div>
+
+      <!-- PANE 3: ANALYTICAL TELEMETRY TRENDS, HEAT BALANCE & SOE LOG -->
+      <div id="mcr-pane-analytics" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-2.5 h-full">
+        <!-- Multi-Channel Trend Charts + Thermodynamic Balance -->
+        <div class="lg:col-span-8 flex flex-col gap-2">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 flex-1 min-h-[165px]">
+            <div class="mcr-module p-2 flex flex-col">
+              <div class="flex items-center justify-between text-[10px] font-mono mb-1">
+                <span class="font-bold text-slate-300">TREND A: POWER &amp; ROD BANK (60s)</span>
+                <span id="ana-leg-power" class="text-slate-400">MWth / MWe / Rod%</span>
+              </div>
+              <canvas id="chart-power-rods" class="w-full flex-1 min-h-[125px] rounded bg-slate-950/80"></canvas>
+            </div>
+            <div class="mcr-module p-2 flex flex-col">
+              <div class="flex items-center justify-between text-[10px] font-mono mb-1">
+                <span class="font-bold text-slate-300">TREND B: RCS THERMO-HYDRAULICS</span>
+                <span id="ana-leg-thermo" class="text-slate-400">Thot / Tcold / P / Lvl</span>
+              </div>
+              <canvas id="chart-rcs-thermo" class="w-full flex-1 min-h-[125px] rounded bg-slate-950/80"></canvas>
+            </div>
+          </div>
+
+          <!-- Thermodynamic Rankine Balance & Safety Margin Strip -->
+          <div class="mcr-module px-3 py-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 text-[10px] font-mono">
+            <div class="flex-1 space-y-1">
+              <div class="flex justify-between">
+                <span class="text-slate-400 font-bold">RANKINE ENERGY BALANCE</span>
+                <span class="text-emerald-300">Eff: <strong id="ana-eff-pct">33.9%</strong> • HR: <strong id="ana-heat-rate">10628</strong> kJ/kWh</span>
+              </div>
+              <div class="w-full h-3 rounded-full bg-slate-800 overflow-hidden flex">
+                <div id="bar-eff-el" class="h-full bg-emerald-500 transition-all duration-200" style="width:34%" title="Net Electrical Output (MWe)"></div>
+                <div id="bar-eff-loss" class="h-full bg-sky-600/80 transition-all duration-200" style="width:66%" title="Condenser Heat Rejection (MWth)"></div>
+              </div>
+            </div>
+            <div class="grid grid-cols-4 gap-2 shrink-0 text-center">
+              <div class="bg-slate-950/70 rounded px-2 py-1 border border-slate-800"><span class="text-slate-500 block text-[9px]">SUBCOOL</span><span id="ana-subcool" class="text-emerald-300 font-bold">18.8°C</span></div>
+              <div class="bg-slate-950/70 rounded px-2 py-1 border border-slate-800"><span class="text-slate-500 block text-[9px]">CORE ΔT</span><span id="ana-coredt" class="text-sky-300 font-bold">34.0°C</span></div>
+              <div class="bg-slate-950/70 rounded px-2 py-1 border border-slate-800"><span class="text-slate-500 block text-[9px]">DNBR</span><span id="ana-dnbr" class="text-emerald-300 font-bold">2.18</span></div>
+              <div class="bg-slate-950/70 rounded px-2 py-1 border border-slate-800"><span class="text-slate-500 block text-[9px]">TURB VIB</span><span id="ana-vib" class="text-slate-200 font-bold">26 μm</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sequence of Events (SOE) Log -->
+        <div class="lg:col-span-4 mcr-module p-2.5 flex flex-col min-h-[180px]">
+          <div class="flex items-center justify-between border-b border-slate-700/80 pb-1.5 mb-1.5 shrink-0">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-300 font-mono">Sequence of Events (SOE) <span id="soe-count" class="text-sky-400"></span></span>
+            <button id="btn-soe-clear" class="mcr-btn py-0.5 px-2 text-[9px]">Clear</button>
+          </div>
+          <div id="soe-log-list" class="flex-1 overflow-y-auto mcr-scroll space-y-1 font-mono text-[10px] pr-1"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================
+       BOTTOM FLOATING CONTROL DOCK: TELEMETRY, PLAYBACK, MCR WORKSPACE TABS
+       =================================================================== -->
+  <footer class="fixed bottom-2.5 left-1/2 -translate-x-1/2 z-30 w-[calc(100vw-1.25rem)] max-w-5xl flex flex-col items-center gap-1.5 pointer-events-none">
+    <!-- Subtle Live Operating State Strip -->
+    <div class="eng-panel pointer-events-auto rounded-full px-3.5 py-1 flex items-center gap-2.5 text-[11px] flex-wrap justify-center">
+      <div class="flex items-center gap-1.5" title="Reactor Thermal Output">
+        <span class="w-2 h-2 rounded-full bg-orange-600 animate-pulse" id="sim-status-dot"></span>
+        <span class="text-slate-500 font-medium">Thermal:</span>
+        <span id="stat-thermal" class="font-mono font-bold text-slate-800">3100 MWth</span>
+      </div>
+      <span class="text-slate-300 hidden sm:inline">|</span>
+      <div class="flex items-center gap-1.5" title="Primary Coolant Pressure">
+        <span class="text-slate-500 font-medium">Primary:</span>
+        <span id="stat-primary" class="font-mono font-semibold text-slate-800">15.50 MPa</span>
+      </div>
+      <span class="text-slate-300 hidden md:inline">|</span>
+      <div class="hidden md:flex items-center gap-1.5" title="Core Subcooling Margin">
+        <span class="text-slate-500 font-medium">Subcool:</span>
+        <span id="stat-subcool" class="font-mono font-semibold text-sky-700">18.8°C</span>
+      </div>
+      <span class="text-slate-300 hidden md:inline">|</span>
+      <div class="hidden md:flex items-center gap-1.5" title="Turbine Shaft Speed">
+        <span class="text-slate-500 font-medium">Turbine:</span>
+        <span id="stat-rpm" class="font-mono font-semibold text-slate-800">1500 RPM</span>
+      </div>
+      <span class="text-slate-300 hidden sm:inline">|</span>
+      <div class="flex items-center gap-1.5" title="Net Electrical Output &amp; Grid Frequency">
+        <span class="text-slate-500 font-medium">Output:</span>
+        <span id="stat-mwe" class="font-mono font-bold text-emerald-700">1050 MWe</span>
+      </div>
+    </div>
+
+    <!-- Main Control Bar -->
+    <div class="eng-panel pointer-events-auto rounded-xl px-2 py-1.5 flex items-center gap-1.5 flex-wrap justify-center">
+      <!-- MCR Workspace Switcher -->
+      <div class="flex items-center gap-0.5 pr-2 border-r border-slate-300/75 bg-slate-200/60 p-0.5 rounded-lg">
+        <button id="btn-ws-3d" class="mcr-btn-tab active" data-ws-mode="3d" title="3D Digital Twin View (Key: 1)">3D Twin</button>
+        <button id="btn-ws-scada" class="mcr-btn-tab" data-ws-mode="scada" title="SCADA P&amp;ID Mimic (Key: 2)">SCADA P&amp;ID</button>
+        <button id="btn-ws-hmi" class="mcr-btn-tab" data-ws-mode="hmi" title="Operator HMI Console (Key: 3)">HMI Console</button>
+        <button id="btn-ws-analytics" class="mcr-btn-tab" data-ws-mode="analytics" title="Live Trends &amp; SOE (Key: 4)">Analytics</button>
+      </div>
+
+      <!-- Animation Playback Controls -->
+      <div class="flex items-center gap-1 pr-2 border-r border-slate-300/75">
+        <button id="btn-play-pause" class="eng-btn active" title="Play / Pause Cycle Animation (Key: Space)">
+          <svg id="icon-pause" class="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+          <svg id="icon-play" class="h-3.5 w-3.5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          <span id="label-play-pause" class="hidden sm:inline">Pause</span>
+        </button>
+        <button id="btn-stop" class="eng-btn eng-btn-icon" title="Stop Animation &amp; Zero Flow">
+          <svg class="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
+        </button>
+        <button id="btn-reset-anim" class="eng-btn eng-btn-icon" title="Reset Nominal 100% Full Power">
+          <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+        </button>
+        <button id="btn-flow-toggle" class="eng-btn active" title="Toggle Loop Flow Particles">
+          <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+          <span class="hidden xl:inline">Flow</span>
+        </button>
+      </div>
+
+      <!-- Reactor Power Simulation Control -->
+      <div class="flex items-center gap-1.5 px-1 pr-2 border-r border-slate-300/75" title="Adjust Target Reactor Load (moves control rods, turbine speed, flow &amp; steam)">
+        <label for="power-slider" class="text-[11px] font-semibold text-slate-600 whitespace-nowrap">Load:</label>
+        <input id="power-slider" type="range" min="0" max="100" value="100" class="eng-slider w-16 sm:w-20" />
+        <span id="power-value" class="font-mono text-[11px] font-bold text-slate-800 w-8 text-right">100%</span>
+      </div>
+
+      <!-- Viewpoint Stepper (Prev / Next View) -->
+      <div class="flex items-center gap-1">
+        <button id="btn-prev-view" class="eng-btn" title="Previous Guided View (Left Arrow)">
+          <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+          <span class="hidden xl:inline">Prev View</span>
+        </button>
+        <span id="view-counter" class="text-[11px] font-mono text-slate-500 px-1">1/7</span>
+        <button id="btn-next-view" class="eng-btn" title="Next Guided View (Right Arrow)">
+          <span class="hidden xl:inline">Next View</span>
+          <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Subtle Floating Notification Toast -->
+  <div id="toast-msg" class="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-30 opacity-0 -translate-y-2 eng-panel rounded-full px-3.5 py-1.5 text-xs font-semibold text-slate-800"></div>
+
+  <!-- ===================================================================
+       HELP & CONTROLS MODAL
+       =================================================================== -->
+  <div id="help-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 backdrop-blur-xs p-4">
+    <div class="eng-panel max-w-lg w-full rounded-2xl overflow-hidden shadow-2xl animate-panel">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50/80">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">Controls & Navigation Guide</h2>
+          <p class="text-[11px] text-slate-500">Interactive 3D PWR Nuclear Power Plant Explorer</p>
+        </div>
+        <button id="btn-close-help" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 hover:text-slate-900 cursor-pointer">
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-slate-700">
+        <div class="space-y-2">
+          <h3 class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Mouse & Touch</h3>
+          <div class="flex justify-between gap-2 py-1 border-b border-slate-200/70"><span class="font-semibold">Left Drag / 1-Finger</span><span class="text-slate-500">Orbit Camera</span></div>
+          <div class="flex justify-between gap-2 py-1 border-b border-slate-200/70"><span class="font-semibold">Right Drag / 2-Finger</span><span class="text-slate-500">Pan Camera</span></div>
+          <div class="flex justify-between gap-2 py-1 border-b border-slate-200/70"><span class="font-semibold">Mouse Wheel / Pinch</span><span class="text-slate-500">Zoom In & Out</span></div>
+          <div class="flex justify-between gap-2 py-1"><span class="font-semibold">Click Object / Label</span><span class="text-slate-500">Select & Inspect</span></div>
+        </div>
+        <div class="space-y-2">
+          <h3 class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Keyboard Shortcuts</h3>
+          <div class="flex justify-between gap-2 py-1 border-b border-slate-200/70"><span class="font-mono font-semibold bg-slate-100 px-1.5 rounded">Home</span><span class="text-slate-500">Reset Camera</span></div>
+          <div class="flex justify-between gap-2 py-1 border-b border-slate-200/70"><span class="font-mono font-semibold bg-slate-100 px-1.5 rounded">← / →</span><span class="text-slate-500">Prev / Next View</span></div>
+          <div class="flex justify-between gap-2 py-1 border-b border-slate-200/70"><span class="font-mono font-semibold bg-slate-100 px-1.5 rounded">Space</span><span class="text-slate-500">Play / Pause</span></div>
+          <div class="flex justify-between gap-2 py-1 border-b border-slate-200/70"><span class="font-mono font-semibold bg-slate-100 px-1.5 rounded">C / E / L</span><span class="text-slate-500">Cutaway / Explode / Labels</span></div>
+          <div class="flex justify-between gap-2 py-1"><span class="font-mono font-semibold bg-slate-100 px-1.5 rounded">1–4 / A</span><span class="text-slate-500">MCR Tabs / Ack Alarms</span></div>
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-slate-50/80 border-t border-slate-200 text-[11px] text-slate-500 flex items-center justify-between">
+        <span>Illustrative 1050 MWe-class Pressurized Water Reactor educational model.</span>
+        <button id="btn-help-ok" class="bg-slate-900 text-white px-3.5 py-1.5 rounded-lg font-semibold hover:bg-slate-800 cursor-pointer">Got it</button>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,321 @@
+:root {
+  --bg-studio-top: #f2f5f8;
+  --bg-studio-bot: #d8e0e8;
+  --panel-bg: rgba(255, 255, 255, 0.90);
+  --panel-border: rgba(148, 163, 184, 0.45);
+  --ink-primary: #0f172a;
+  --ink-secondary: #475569;
+  --primary-hot: #d64527;
+  --primary-cold: #3563c2;
+  --secondary-steam: #d9941e;
+  --secondary-feed: #1b8aa3;
+  --tertiary-cool: #2e78b8;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  color: var(--ink-primary);
+  background: radial-gradient(circle at 50% 35%, var(--bg-studio-top) 0%, var(--bg-studio-bot) 100%);
+  user-select: none;
+}
+
+#viewer-container {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+}
+
+#viewer-container canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+
+#viewer-container canvas:active {
+  cursor: grabbing;
+}
+
+/* Clean architectural glass panels */
+.eng-panel {
+  background: var(--panel-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--panel-border);
+  box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.12), 0 2px 6px -1px rgba(15, 23, 42, 0.06);
+}
+
+.eng-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0.42rem 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: #1e293b;
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  border-radius: 0.45rem;
+  transition: all 0.16s ease;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.eng-btn:hover {
+  background: #ffffff;
+  border-color: #64748b;
+  color: #0f172a;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+.eng-btn.active {
+  background: #1e293b;
+  color: #ffffff;
+  border-color: #0f172a;
+}
+
+.eng-btn-icon {
+  padding: 0.45rem;
+  min-width: 2rem;
+  min-height: 2rem;
+}
+
+/* 3D Label Overlay Layer */
+#labels-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 15;
+}
+
+.scene-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.52rem;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(100, 116, 139, 0.45);
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #1e293b;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.14);
+  transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+  white-space: nowrap;
+  will-change: transform, opacity;
+}
+
+.scene-label:hover {
+  background: #ffffff;
+  border-color: #0f172a;
+  box-shadow: 0 5px 14px rgba(15, 23, 42, 0.22);
+  z-index: 30;
+}
+
+.scene-label.selected {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+  z-index: 35;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.32);
+}
+
+.label-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* Info Panel Scrollbar */
+.custom-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.custom-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.55);
+  border-radius: 999px;
+}
+
+/* Range slider styling */
+input[type="range"].eng-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 5px;
+  background: #cbd5e1;
+  border-radius: 999px;
+  outline: none;
+}
+input[type="range"].eng-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #1e293b;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+}
+
+/* Custom subtle entrance */
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-panel {
+  animation: fadeSlideIn 0.22s ease-out forwards;
+}
+
+/* Toast notification */
+#toast-msg {
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+/* Main Control Room (MCR) SCADA / HMI Workstation Styling */
+.mcr-drawer-shell {
+  background: rgba(11, 18, 32, 0.94);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(51, 65, 85, 0.85);
+  box-shadow: 0 22px 48px -12px rgba(2, 6, 23, 0.62), inset 0 1px 0 rgba(148, 163, 184, 0.14);
+  color: #e2e8f0;
+}
+
+.mcr-module {
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid rgba(51, 65, 85, 0.78);
+  border-radius: 0.65rem;
+}
+
+.mcr-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  padding: 0.32rem 0.58rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #cbd5e1;
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(71, 85, 105, 0.85);
+  border-radius: 0.4rem;
+  transition: all 0.14s ease;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mcr-btn:hover {
+  background: rgba(51, 65, 85, 0.95);
+  color: #ffffff;
+  border-color: #64748b;
+}
+
+.mcr-btn.active {
+  background: #0ea5e9;
+  color: #082f49;
+  border-color: #38bdf8;
+}
+
+.mcr-btn-tab {
+  color: #475569;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 0.45rem;
+  padding: 0.3rem 0.58rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.mcr-btn-tab:hover {
+  color: #0f172a;
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.mcr-btn-tab.active {
+  background: #0f172a;
+  color: #38bdf8;
+  border-color: #1e293b;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+}
+
+/* ISA-18.1 Annunciator Flash */
+@keyframes alarmBlinkCrit {
+  0%, 49% { background: #dc2626; border-color: #fca5a5; color: #ffffff; box-shadow: 0 0 14px rgba(239, 68, 68, 0.65); }
+  50%, 100% { background: #450a0a; border-color: #991b1b; color: #fecaca; box-shadow: none; }
+}
+@keyframes alarmBlinkWarn {
+  0%, 49% { background: #d97706; border-color: #fde68a; color: #0f172a; box-shadow: 0 0 12px rgba(245, 158, 11, 0.55); }
+  50%, 100% { background: #451a03; border-color: #92400e; color: #fde68a; box-shadow: none; }
+}
+
+.alm-tile {
+  border-radius: 0.35rem;
+  padding: 0.24rem 0.42rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-align: center;
+  border: 1px solid #334155;
+  background: #0f172a;
+  color: #64748b;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.alm-tile.unack-crit { animation: alarmBlinkCrit 0.85s infinite; }
+.alm-tile.unack-warn { animation: alarmBlinkWarn 0.95s infinite; }
+.alm-tile.ack-crit { background: #991b1b; border-color: #ef4444; color: #ffffff; }
+.alm-tile.ack-warn { background: #92400e; border-color: #f59e0b; color: #fef3c7; }
+
+/* Animated SCADA P&ID Pipes */
+@keyframes pidFlowDash {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+.pid-flow {
+  stroke-dasharray: 6 6;
+  animation: pidFlowDash 1.1s linear infinite;
+}
+.pid-flow.stopped {
+  animation: none;
+  opacity: 0.22;
+}
+.pid-comp {
+  cursor: pointer;
+  transition: filter 0.15s ease;
+}
+.pid-comp:hover {
+  filter: brightness(1.18) drop-shadow(0 0 6px rgba(56, 189, 248, 0.45));
+}
+.mcr-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+.mcr-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+.mcr-scroll::-webkit-scrollbar-thumb { background: rgba(71, 85, 105, 0.85); border-radius: 999px; }
