@@ -1,0 +1,20 @@
+{
+  "name": "pwr-nuclear-plant-digital-twin",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Interactive 3D PWR Nuclear Power Plant Control Room, SCADA/HMI, Analytics & Advanced Rendering Showcase",
+  "scripts": {
+    "dev": "vite --port 4173",
+    "build": "vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "vite": "^6.0.0"
+  }
+}

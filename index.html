@@ -2,10 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="refresh" content="0; url=interactive_3d_pwr_nuclear_power_plant_explorer.html" />
-  <title>PWR Digital Twin &amp; MCR SCADA</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Unit-1 PWR Nuclear Power Plant — 3D Control Room &amp; Digital Twin</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><circle cx='12' cy='12' r='10' fill='%2309101d'/><circle cx='12' cy='12' r='3' fill='%2338bdf8'/></svg>" />
 </head>
 <body>
-  <p>Loading <a href="interactive_3d_pwr_nuclear_power_plant_explorer.html">Interactive 3D PWR Nuclear Power Plant Explorer</a>...</p>
+  <div id="app">
+    <div id="viewer-container" aria-label="Interactive 3D PWR Plant Viewport"></div>
+    <div id="labels-layer" aria-label="3D Equipment Callout Labels"></div>
+    <div id="webgl-fallback" class="webgl-fallback hidden" role="alert">
+      <div class="webgl-fallback-card">
+        <h2>WebGL Unavailable</h2>
+        <p>This interactive 3D PWR Nuclear Power Plant Control Room requires WebGL2 support. Please enable hardware acceleration or use a modern WebGL-capable browser.</p>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
 </body>
 </html>

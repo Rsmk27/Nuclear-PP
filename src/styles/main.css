@@ -1,0 +1,252 @@
+/* Unit-1 PWR Nuclear Power Plant Control Room — Base & Design Tokens */
+
+:root {
+  --mcr-bg: #070d18;
+  --mcr-surface: rgba(11, 18, 32, 0.92);
+  --mcr-surface-solid: #0b1220;
+  --mcr-surface-2: rgba(15, 23, 42, 0.88);
+  --mcr-surface-3: rgba(30, 41, 59, 0.85);
+  --mcr-border: rgba(51, 65, 85, 0.85);
+  --mcr-border-bright: rgba(71, 85, 105, 0.95);
+  --mcr-ink: #e2e8f0;
+  --mcr-ink-strong: #f8fafc;
+  --mcr-muted: #94a3b8;
+  --mcr-dim: #64748b;
+
+  --mcr-sky: #38bdf8;
+  --mcr-sky-dim: rgba(56, 189, 248, 0.16);
+  --mcr-emerald: #34d399;
+  --mcr-emerald-dim: rgba(16, 185, 129, 0.16);
+  --mcr-amber: #fbbf24;
+  --mcr-amber-dim: rgba(245, 158, 11, 0.18);
+  --mcr-red: #f87171;
+  --mcr-red-dim: rgba(239, 68, 68, 0.2);
+
+  --sys-primary: #d64527;
+  --sys-secondary: #d9941e;
+  --sys-cooling: #2e78b8;
+  --sys-structural: #64748b;
+  --sys-electrical: #10b981;
+  --sys-safety: #e11d48;
+  --sys-auxiliary: #8b5cf6;
+
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--mcr-bg);
+  color: var(--mcr-ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+#app {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+#viewer-container {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+  z-index: 1;
+}
+
+#viewer-container canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+
+#viewer-container canvas:active {
+  cursor: grabbing;
+}
+
+#labels-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 15;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Accessible focus ring */
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--mcr-sky);
+  outline-offset: 2px;
+}
+
+button,
+select {
+  font-family: inherit;
+}
+
+/* WebGL Fallback */
+.webgl-fallback {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(7, 13, 24, 0.96);
+  padding: 1.5rem;
+}
+
+.webgl-fallback-card {
+  max-width: 440px;
+  background: var(--mcr-surface-solid);
+  border: 1px solid var(--mcr-border);
+  border-radius: 0.75rem;
+  padding: 1.5rem;
+  text-align: center;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.65);
+}
+
+.webgl-fallback-card h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.125rem;
+  color: var(--mcr-ink-strong);
+}
+
+.webgl-fallback-card p {
+  margin: 0;
+  color: var(--mcr-muted);
+  font-size: 0.875rem;
+}
+
+/* Scrollbars */
+.mcr-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.mcr-scroll::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.mcr-scroll::-webkit-scrollbar-thumb {
+  background: rgba(71, 85, 105, 0.85);
+  border-radius: 999px;
+}
+
+.mcr-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.95);
+}
+
+/* Range sliders */
+input[type='range'].mcr-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 5px;
+  background: #334155;
+  border-radius: 999px;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type='range'].mcr-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--mcr-sky);
+  border: 2px solid #082f49;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.45);
+  cursor: pointer;
+}
+
+input[type='range'].mcr-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--mcr-sky);
+  border: 2px solid #082f49;
+  cursor: pointer;
+}
+
+/* Toast notifications */
+.mcr-toast-stack {
+  position: fixed;
+  top: 78px;
+  right: 14px;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.mcr-toast {
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: var(--mcr-ink-strong);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 6px 11px;
+  border-radius: 6px;
+  box-shadow: 0 10px 24px rgba(2, 6, 23, 0.55);
+  backdrop-filter: blur(10px);
+  animation: toastSlideIn 0.18s ease-out;
+}
+
+.mcr-toast.warn {
+  border-color: rgba(245, 158, 11, 0.7);
+  color: #fde68a;
+}
+
+.mcr-toast.crit {
+  border-color: rgba(239, 68, 68, 0.8);
+  color: #fecaca;
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
